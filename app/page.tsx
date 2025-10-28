@@ -26,14 +26,18 @@ const formatDate = (dateString: string) => {
   return `${year}-${month}-${day}`;
 };
 
+
 export default function Home() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [allQuotes, setAllQuotes] = useState<Quote[]>([]); // 存储所有金句
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [form, setForm] = useState({ content: '', author: '', tags: '' });
   const [editingQuote, setEditingQuote] = useState<Quote | null>(null);
+  const [searchQuery, setSearchQuery] = useState(''); // 搜索关键词
+  const [searchType, setSearchType] = useState<'all' | 'content' | 'author' | 'tags' | 'user'>('all'); // 搜索分类
 
   useEffect(() => {
     loadQuotes();
@@ -42,8 +46,37 @@ export default function Home() {
     if (token && userStr) setUser(JSON.parse(userStr));
   }, []);
 
+  // 搜索过滤逻辑（根据分类过滤）
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setQuotes(allQuotes);
+    } else {
+      const filtered = allQuotes.filter(quote => {
+        const query = searchQuery.toLowerCase();
+        const content = quote.content.toLowerCase();
+        const author = (quote.author || '').toLowerCase();
+        const tags = quote.tags?.map(qt => qt.tag.name.toLowerCase()).join(' ') || '';
+        const user = quote.user.username.toLowerCase();
+
+        if (searchType === 'content') return content.includes(query);
+        if (searchType === 'author') return author.includes(query);
+        if (searchType === 'tags') return tags.includes(query);
+        if (searchType === 'user') return user.includes(query);
+        // all
+        return (
+          content.includes(query) ||
+          author.includes(query) ||
+          tags.includes(query) ||
+          user.includes(query)
+        );
+      });
+      setQuotes(filtered);
+    }
+  }, [searchQuery, searchType, allQuotes]);
+
   const loadQuotes = async () => {
     const { data } = await axios.get('/api/quotes');
+    setAllQuotes(data.quotes);
     setQuotes(data.quotes);
     setLoading(false);
   };
@@ -140,25 +173,85 @@ export default function Home() {
 
       {/* Main Content */}
       <main className="max-w-6xl mx-auto px-6 py-12">
-        {/* Title Section */}
-        <div className="text-center mb-12">
-          <h2 className="text-5xl font-bold text-gray-900 mb-4">精选金句</h2>
-          <p className="text-lg text-gray-600">
-            这些是社区中最受欢迎的金句，每一句都蕴含着深刻的人生智慧
-          </p>
-        </div>
-
-        {/* Add Button */}
-        {user && (
-          <div className="flex justify-end mb-8">
-            <button
-              onClick={() => setShowModal(true)}
-              className="btn-primary"
-            >
-              + 添加金句
-            </button>
+        {/* Search and Add Section */}
+        <div className="mb-8">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Search Bar with Type Selector */}
+            <div className="flex-1 flex items-center gap-3 bg-white border border-gray-300 rounded-lg shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+              {/* Search Type Selector */}
+              <select
+                value={searchType}
+                onChange={(e) => setSearchType(e.target.value as any)}
+                className="px-4 py-3 border-r border-gray-300 bg-gray-50 text-gray-700 font-medium text-sm focus:outline-none cursor-pointer hover:bg-gray-100 transition-colors"
+              >
+                <option value="all">🔍 全部</option>
+                <option value="content">📝 内容</option>
+                <option value="author">✍️ 作者</option>
+                <option value="tags">🏷️ 标签</option>
+                <option value="user">👤 用户</option>
+              </select>
+              
+              {/* Search Input */}
+              <input
+                type="text"
+                placeholder={
+                  searchType === 'content' ? '输入关键词搜索金句内容...' :
+                  searchType === 'author' ? '输入作者名称...' :
+                  searchType === 'tags' ? '输入标签名称...' :
+                  searchType === 'user' ? '输入用户名...' :
+                  '输入关键词搜索...'
+                }
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="flex-1 px-4 py-3 border-0 focus:outline-none text-gray-700 placeholder-gray-400"
+              />
+              
+              {/* Clear Button */}
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="px-3 text-gray-400 hover:text-gray-600 transition-colors"
+                  title="清空搜索"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+            
+            {/* Add Button */}
+            {user && (
+              <button
+                onClick={() => setShowModal(true)}
+                className="btn-primary whitespace-nowrap px-6"
+              >
+                <svg className="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+                添加金句
+              </button>
+            )}
           </div>
-        )}
+          
+          {/* Search Result Info */}
+          {!loading && searchQuery && (
+            <div className="mt-3 text-sm text-gray-600">
+              <span className="inline-flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                找到 <span className="font-semibold text-blue-600">{quotes.length}</span> 条结果
+                <span className="text-gray-400"> · 分类: {
+                  searchType === 'all' ? '全部' :
+                  searchType === 'content' ? '内容' :
+                  searchType === 'author' ? '作者' :
+                  searchType === 'tags' ? '标签' : '用户'
+                }</span>
+              </span>
+            </div>
+          )}
+        </div>
 
         {/* Quotes Grid */}
         {loading ? (
@@ -168,7 +261,14 @@ export default function Home() {
           </div>
         ) : quotes.length === 0 ? (
           <div className="text-center py-20">
-            <p className="text-gray-500 text-lg">还没有金句，快来添加第一个吧！</p>
+            {searchQuery ? (
+              <div>
+                <p className="text-gray-500 text-lg mb-2">没有找到相关金句</p>
+                <p className="text-gray-400 text-sm">尝试使用其他关键词搜索</p>
+              </div>
+            ) : (
+              <p className="text-gray-500 text-lg">还没有金句，快来添加第一个吧！</p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -184,9 +284,13 @@ export default function Home() {
                 )}
                 <div className="flex flex-wrap gap-2 mb-4">
                   {quote.tags && quote.tags.length > 0 ? (
-                    quote.tags.map((qt, idx) => (
-                      <span key={idx} className="tag">#{qt.tag.name}</span>
-                    ))
+                    quote.tags.flatMap((qt, idx) => {
+                      // 按逗号分割标签名称
+                      const tagNames = qt.tag.name.split(/[，,]/).map(name => name.trim()).filter(Boolean);
+                      return tagNames.map((name, nameIdx) => (
+                        <span key={`${idx}-${nameIdx}`} className="tag">#{name}</span>
+                      ));
+                    })
                   ) : (
                     <span className="text-gray-400 text-sm">暂无标签</span>
                   )}
@@ -224,9 +328,7 @@ export default function Home() {
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-            <h2 className="text-2xl font-bold mb-6 text-gray-900">
-              添加金句
-            </h2>
+            <h2 className="text-2xl font-bold mb-6 text-gray-900">添加金句</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -280,9 +382,7 @@ export default function Home() {
       {showEditModal && editingQuote && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-            <h2 className="text-2xl font-bold mb-6 text-gray-900">
-              编辑金句
-            </h2>
+            <h2 className="text-2xl font-bold mb-6 text-gray-900">编辑金句</h2>
             <form onSubmit={handleUpdate} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">

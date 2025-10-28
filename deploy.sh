@@ -29,7 +29,13 @@ echo -e "${GREEN}✓ 检查到 Node.js $(node -v) 和 npm $(npm -v)${NC}"
 # 停止旧服务
 echo ""
 echo -e "${YELLOW}🛑 停止旧服务...${NC}"
-pkill -f "next start" 2>/dev/null || true
+# 杀掉所有占用4000端口的进程
+lsof -ti:4000 | xargs kill -9 2>/dev/null || true
+# 杀掉next相关进程
+pkill -f "next" 2>/dev/null || true
+# 杀掉可能存在的server-prod.js进程
+pkill -f "server-prod" 2>/dev/null || true
+sleep 2
 echo -e "${GREEN}✓ 已停止旧服务${NC}"
 
 # 检查数据库连接
